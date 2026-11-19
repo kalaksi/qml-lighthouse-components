@@ -42,11 +42,12 @@ Item {
     property bool enableShortcuts: false
     property int tooltipDelay: 800
 
-    /// When null, default platform ScrollBar; else used for every tree view (single and split).
+    /// When null, default platform ScrollBar.
     property Component verticalScrollBar: null
 
-    readonly property string selectedDirectory: dirTreeView && dirTreeView.selectedPaths.length > 0 ?
-        dirTreeView.selectedPaths[0] : ""
+    // Directory currently shown in the split-view file list. Tree selection only drives navigation;
+    // operations (paste/mkdir/upload/refresh) must use this so they match what the user sees.
+    readonly property string selectedDirectory: root._fileListDirectory
 
     readonly property var selectedFiles: fileListView && fileListView.selectedPaths.length > 0 ?
         fileListView.selectedPaths : []
@@ -71,6 +72,7 @@ Item {
     property int _pendingHistoryDirection: 0
     // Directory whose next successful response should update the split-view file list.
     property string _pendingFileListPath: ""
+    property string _fileListDirectory: ""
 
     signal directoryExpanded(string path, bool isCached)
     // Contract: the handler must apply the rename and then trigger a refresh (re-list the
@@ -270,7 +272,7 @@ Item {
 
             FileBrowserTreeView {
                 id: fileListView
-                rootPath: root.selectedDirectory
+                rootPath: root._fileListDirectory !== "" ? root._fileListDirectory : root.directoryTreeRootPath
                 directorySeparator: root.directorySeparator
                 width: parent.width
                 height: parent.height - fileHeader.height
@@ -365,7 +367,7 @@ Item {
             return
         }
         root._pendingFileListPath = ""
-        fileListView.rootPath = normalizedPath
+        root._fileListDirectory = normalizedPath
         fileListView.refreshView()
     }
 
@@ -434,7 +436,7 @@ Item {
             // Refresh even when this was not a pending navigation (e.g. refreshCurrentDirectory),
             // otherwise the file list can keep a stale empty snapshot.
             if (fileEntries !== undefined && fileEntries !== null
-                && normalizedPath === root._normalizeDirectoryPath(fileListView.rootPath)) {
+                && normalizedPath === root._normalizeDirectoryPath(root._fileListDirectory)) {
                 fileListView.refreshView()
             }
         }
@@ -500,6 +502,7 @@ Item {
         root._expandedDirs = {}
         root._expandDirsToPath = ""
         root._pendingFileListPath = ""
+        root._fileListDirectory = ""
         root.refreshView()
     }
 
