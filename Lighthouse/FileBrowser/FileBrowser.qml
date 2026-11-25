@@ -408,27 +408,21 @@ Item {
             return
         }
 
-        if (wasCached) {
-            if (root.useSplitView) {
-                let wasSuppressingSelection = dirTreeView.suppressDirectoryExpandedOnSelect
-                if (root._expandDirsToPath !== "") {
-                    dirTreeView.suppressDirectoryExpandedOnSelect = true
-                }
-                dirTreeView.refreshView()
-                dirTreeView.suppressDirectoryExpandedOnSelect = wasSuppressingSelection
+        // Always rebuild from cache. TableModel.insertRow leaves visible TableView delegates
+        // bound to stale _rowsMirror rows until scroll recycles them (wrong tree entries).
+        if (root.useSplitView) {
+            let wasSuppressingSelection = dirTreeView.suppressDirectoryExpandedOnSelect
+            if (root._expandDirsToPath !== "") {
+                dirTreeView.suppressDirectoryExpandedOnSelect = true
             }
-            else {
-                treeView.refreshView()
-            }
+            dirTreeView.refreshView()
+            dirTreeView.suppressDirectoryExpandedOnSelect = wasSuppressingSelection
         }
         else {
-            if (root.useSplitView) {
-                dirTreeView.insertDirectoryContent(normalizedPath, cachedEntries)
-            }
-            else {
-                treeView.insertDirectoryContent(normalizedPath, cachedEntries)
+            if (!wasCached) {
                 treeView.rootPath = normalizedPath
             }
+            treeView.refreshView()
         }
 
         if (root.useSplitView) {

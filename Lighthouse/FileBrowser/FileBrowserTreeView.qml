@@ -578,8 +578,10 @@ Item {
         }
     }
 
-    /// Inserts new directory contents to the table without re-rendering the entire table.
-    /// This way selection is also preserved.
+    /// Inserts new directory contents into the flat row list.
+    /// Uses a full model rows assignment rather than TableModel.insertRow: incremental
+    /// inserts leave visible TableView delegates on stale _rowsMirror indices until scroll
+    /// recycles them. Selection is restored afterwards.
     function insertDirectoryContent(dirPath, fileEntries) {
         let rowIndex = -1
 
@@ -602,6 +604,7 @@ Item {
         }
 
         let sortedEntries = root._sortEntries(fileEntries)
+        let newMirror = root._rowsMirror.slice()
         let inserted = 0
         for (let entry of sortedEntries) {
             if (root.hideFiles && entry.fileType !== "d") {
@@ -614,9 +617,28 @@ Item {
                 continue
             }
 
-            tableModel.insertRow(rowIndex + inserted, entry)
-            root._rowsMirror.splice(rowIndex + inserted, 0, entry)
+            newMirror.splice(rowIndex + inserted, 0, entry)
             inserted++
+        }
+
+        if (inserted === 0) {
+            return
+        }
+
+        let selectedPaths = root.getSelectedPaths()
+        root._rowsMirror = newMirror
+        tableModel.rows = newMirror
+
+        for (let path of selectedPaths) {
+            for (let r = 0; r < tableModel.rowCount; r++) {
+                if (root.getPathAtRow(r) === path) {
+                    tableView.selectionModel.select(
+                        tableView.model.index(r, 0),
+                        ItemSelectionModel.Select | ItemSelectionModel.Rows
+                    )
+                    break
+                }
+            }
         }
     }
 
