@@ -494,6 +494,10 @@ Item {
             }
         }
 
+        // Full model reset clears TableView scroll. Keep the directory-tree viewport stable
+        // across expand/collapse; file-list navigations should still start at the top.
+        let oldContentY = root.enableDirectoryNavigation ? tableView.contentY : 0
+
         tableView.selectionModel.clearSelection()
         root._anchorRow = -1
         root._hoveredRows = []
@@ -505,7 +509,15 @@ Item {
         if (root.enableDirectoryNavigation && oldSelectedPath !== ""
             && !root.suppressDirectoryExpandedOnSelect) {
 
-            root.selectPath(oldSelectedPath)
+            // Do not scroll here; contentY is restored below.
+            root.selectPath(oldSelectedPath, false)
+        }
+
+        if (root.enableDirectoryNavigation) {
+            // Fixed row heights make content height predictable without waiting for layout.
+            // Restore after selectPath in case setting Current moved the view.
+            let maxY = Math.max(0, root._rowsMirror.length * root.rowHeight - tableView.height)
+            tableView.contentY = Math.min(oldContentY, maxY)
         }
 
         // Re-select a pending path (e.g. a renamed entry) once it appears in the rebuilt list.
@@ -564,15 +576,20 @@ Item {
         return columnIndex === 0 ? row.name : row["column-" + (columnIndex - 1)]
     }
 
-    function selectPath(normalizedPath) {
+    function selectPath(normalizedPath, scrollIntoView) {
+        if (scrollIntoView === undefined) {
+            scrollIntoView = true
+        }
         for (let r = 0; r < tableModel.rowCount; r++) {
             if (root.getPathAtRow(r) === normalizedPath) {
                 tableView.selectionModel.select(
                     tableView.model.index(r, 0),
                     ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Current | ItemSelectionModel.Rows
                 )
-                // Scroll the row into view only when it is not already visible.
-                tableView.positionViewAtRow(r, TableView.Contain)
+                if (scrollIntoView) {
+                    // Scroll the row into view only when it is not already visible.
+                    tableView.positionViewAtRow(r, TableView.Contain)
+                }
                 return
             }
         }
@@ -626,8 +643,12 @@ Item {
         }
 
         let selectedPaths = root.getSelectedPaths()
+        let oldContentY = tableView.contentY
         root._rowsMirror = newMirror
         tableModel.rows = newMirror
+
+        let maxY = Math.max(0, newMirror.length * root.rowHeight - tableView.height)
+        tableView.contentY = Math.min(oldContentY, maxY)
 
         for (let path of selectedPaths) {
             for (let r = 0; r < tableModel.rowCount; r++) {
